@@ -1,0 +1,28 @@
+name: watchlog
+version: 1.0.0
+description: "Luxury watch prices for Hermes through the Watchlog API: search the watch market by model or listing, read the price history of a reference (new or pre-owned, by sellers' region), and keep a watchlist that checks prices on a schedule and emails on drops."
+author: Watchlog
+license: MIT
+requires_hermes: ">=0.21.6"
+provides_tools:
+  - watchlog_search_watches
+  - watchlog_price_history
+  - watchlog_track_product
+  - watchlog_list_tracked
+  - watchlog_tracked_product
+  - watchlog_update_tracking
+  - watchlog_check_now
+  - watchlog_stop_tracking
+  - watchlog_account
+provides_hooks: []
+provides_middleware: []
+requires_env:
+  - name: WATCHLOG_API_KEY
+    description: Watchlog API key
+    url: https://www.watchlog.dev/app
+    secret: true
+config_schema:
+  api_key:
+    type: secret
+    env: WATCHLOG_API_KEY
+    label: Watchlog API key
