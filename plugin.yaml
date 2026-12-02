@@ -1,5 +1,5 @@
 name: watchlog
-version: 1.0.0
+version: 1.0.1
 description: "Luxury watch prices for Hermes through the Watchlog API: search the watch market by model or listing, read the price history of a reference (new or pre-owned, by sellers' region), and keep a watchlist that checks prices on a schedule and emails on drops."
 author: Watchlog
 license: MIT

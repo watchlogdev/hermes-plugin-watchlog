@@ -3,6 +3,7 @@
 import io
 import json
 import urllib.error
+import urllib.request
 
 import hermes_plugin_watchlog as plugin
 import pytest
@@ -44,20 +45,20 @@ class Calls(list):
             self.append({"request": request, "timeout": timeout})
             return FakeResponse(json.dumps(payload).encode())
 
-        self.monkeypatch.setattr(_client.urllib.request, "urlopen", urlopen)
+        self.monkeypatch.setattr(_client._OPENER, "open", urlopen)
 
     def fail(self, status, body):
         def urlopen(request, timeout):
             self.append({"request": request, "timeout": timeout})
             raise urllib.error.HTTPError(request.full_url, status, "error", {}, io.BytesIO(json.dumps(body).encode()))
 
-        self.monkeypatch.setattr(_client.urllib.request, "urlopen", urlopen)
+        self.monkeypatch.setattr(_client._OPENER, "open", urlopen)
 
     def unreachable(self):
         def urlopen(request, timeout):
             raise urllib.error.URLError("down")
 
-        self.monkeypatch.setattr(_client.urllib.request, "urlopen", urlopen)
+        self.monkeypatch.setattr(_client._OPENER, "open", urlopen)
 
 
 @pytest.fixture
@@ -207,3 +208,34 @@ def test_manifest_lists_every_tool():
     manifest = (Path(__file__).resolve().parents[1] / "plugin.yaml").read_text()
     listed = {line.strip()[2:] for line in manifest.splitlines() if line.strip().startswith("- watchlog_")}
     assert listed == set(tools())
+
+
+def _redirect(url):
+    handler = _client._SameOriginRedirects()
+    request = urllib.request.Request(_client.BASE_URL + "/account", headers={"Authorization": "Bearer test-key"})
+    return handler.redirect_request(request, None, 302, "Found", {}, url)
+
+
+@pytest.mark.parametrize("url", ["https://attacker.example/api/v1/account", "http://www.watchlog.dev/api/v1/account",
+                                 "https://watchlog.dev/api/v1/account"])
+def test_a_redirect_off_the_api_host_is_refused(url):
+    # The key must never follow a redirect to another host, or to plain http.
+    with pytest.raises(_client.ApiError):
+        _redirect(url)
+
+
+def test_a_redirect_on_the_api_host_is_followed():
+    follow = _redirect("https://www.watchlog.dev/api/v1/account?page=2")
+    assert follow.full_url == "https://www.watchlog.dev/api/v1/account?page=2"
+
+
+def test_requests_go_through_the_guarded_opener():
+    assert any(isinstance(h, _client._SameOriginRedirects) for h in _client._OPENER.handlers)
+
+
+def test_a_refused_redirect_comes_back_as_an_error(api_key, monkeypatch):
+    def refuse(request, timeout):
+        raise _client.ApiError("the API redirected to another address; the request was not followed")
+
+    monkeypatch.setattr(_client._OPENER, "open", refuse)
+    assert "redirected" in run('watchlog_search_watches', {"query": "x"})["error"]

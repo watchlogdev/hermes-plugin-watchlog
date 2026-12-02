@@ -90,7 +90,7 @@ When the watch has no history yet, `watchlog_track_product` starts one.
 
 ## What it does on your machine
 
-- **Network:** calls `https://www.watchlog.dev/api/v1` only, with your `WATCHLOG_API_KEY`. Some calls use credits on your Watchlog account.
+- **Network:** calls `https://www.watchlog.dev/api/v1` only, with your `WATCHLOG_API_KEY`, and refuses a redirect to any other address, so the key never leaves that host. Some calls use credits on your Watchlog account.
 - **Credentials:** reads the key only through Hermes's secret scope. It stores nothing.
 - **Nothing else:** no files written, no processes started, no telemetry, no self-update. Standard library only, no dependencies.
 

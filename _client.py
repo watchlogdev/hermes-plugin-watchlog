@@ -11,12 +11,25 @@ from agent.secret_scope import get_secret
 
 BASE_URL = "https://www.watchlog.dev/api/v1"
 KEY_ENV = "WATCHLOG_API_KEY"
-USER_AGENT = "hermes-plugin-watchlog/1.0.0"
+USER_AGENT = "hermes-plugin-watchlog/1.0.1"
 TIMEOUT_SECONDS = 60
 
 
 class ApiError(Exception):
     """A failed call, with a message that can go back to the model."""
+
+
+class _SameOriginRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only on BASE_URL's scheme and host, so the API key never leaves it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target, base = urllib.parse.urlsplit(newurl), urllib.parse.urlsplit(BASE_URL)
+        if (target.scheme, target.netloc) != (base.scheme, base.netloc):
+            raise ApiError("the API redirected to another address; the request was not followed")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SameOriginRedirects)
 
 
 def api_key():
@@ -53,7 +66,7 @@ def request(method, path, params=None, body=None):
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as response:
+        with _OPENER.open(req, timeout=TIMEOUT_SECONDS) as response:
             raw = response.read()
     except urllib.error.HTTPError as exc:
         raise ApiError(_error_message(exc.read(), exc.code)) from None
